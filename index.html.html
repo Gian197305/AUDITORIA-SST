@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGSST - Dashboard de Auditoría Profesional</title>
+    <style>
+        :root { --danger: #e74c3c; --warning: #f1c40f; --success: #27ae60; --dark: #2c3e50; --bg: #f4f7f6; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1100px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        
+        /* Dashboard Principal */
+        .dashboard-header { display: grid; grid-template-columns: 1fr 300px; gap: 20px; background: var(--dark); color: white; padding: 30px; border-radius: 10px; margin-bottom: 25px; align-items: center; }
+        
+        /* Gráfico Circular CSS */
+        .pie-chart {
+            width: 180px; height: 180px; border-radius: 50%;
+            background: conic-gradient(var(--success) 0%, #ecf0f1 0%);
+            display: flex; align-items: center; justify-content: center;
+            position: relative; margin: auto; box-shadow: 0 0 15px rgba(0,0,0,0.2);
+        }
+        .pie-chart::before {
+            content: ""; position: absolute; width: 140px; height: 140px;
+            background: var(--dark); border-radius: 50%;
+        }
+        .pie-percent { position: relative; font-size: 2.5rem; font-weight: bold; color: white; z-index: 10; }
+
+        /* Pestañas */
+        .tabs { display: flex; gap: 5px; margin-bottom: 20px; border-bottom: 2px solid #ddd; padding-bottom: 5px; overflow-x: auto; }
+        .tab-btn { padding: 12px 18px; border: none; background: #eee; cursor: pointer; font-weight: bold; border-radius: 5px; }
+        .tab-btn.active { background: var(--dark); color: white; }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s; }
+
+        /* Secciones */
+        .section { border: 1px solid #e1e1e1; padding: 20px; border-radius: 8px; margin-bottom: 20px; background: #fff; }
+        .q-row { display: grid; grid-template-columns: 1fr 100px; gap: 15px; padding: 10px 0; border-bottom: 1px solid #f0f0f0; }
+        textarea { width: 100%; margin-top: 10px; padding: 10px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+
+        /* Plan de Acción */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        .btn-add { background: var(--success); color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; margin-bottom: 10px; font-weight: bold; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @media print { 
+            .tabs, .btn-group, .btn-add, .btn-del { display: none !important; } 
+            .tab-content { display: block !important; } 
+            .container { box-shadow: none; width: 100%; padding: 0; }
+            .dashboard-header { background: #f8f9fa !important; color: #333 !important; border: 1px solid #ddd; }
+            .pie-chart::before { background: #f8f9fa !important; }
+            .pie-percent { color: #333 !important; }
+        }
+    </style>
+</head>
+<body onload="cargarTodo()">
+
+<div class="container">
+    <div class="dashboard-header">
+        <div>
+            <h1 style="margin:0">Informe de Línea Base SST</h1>
+            <p id="emp-display" style="font-size: 1.2rem; opacity: 0.9;">Empresa: No definida</p>
+            <div id="status-text" style="font-weight: bold; letter-spacing: 1px; margin-top: 10px;">ESTADO: CALCULANDO...</div>
+        </div>
+        <div class="pie-chart" id="grafico">
+            <div class="pie-percent" id="perc-global">0%</div>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="openTab(event, 't1')">Configuración</button>
+        <button class="tab-btn" onclick="openTab(event, 't2')">Evaluación</button>
+        <button class="tab-btn" onclick="openTab(event, 't3')">Plan de Acción</button>
+    </div>
+
+    <div id="t1" class="tab-content active">
+        <div class="section">
+            <h3>Datos Generales</h3>
+            <label>Razón Social:</label> 
+            <input type="text" id="emp" placeholder="Nombre de la empresa" style="width:100%; padding:10px; margin:10px 0;" oninput="actualizarYGuardar()">
+            <label>Auditor SST:</label> 
+            <input type="text" id="aud" placeholder="Nombre completo" style="width:100%; padding:10px; margin:10px 0;" oninput="actualizarYGuardar()">
+        </div>
+    </div>
+
+    <div id="t2" class="tab-content">
+        <div class="section">
+            <h3>I. Compromiso e Involucramiento</h3>
+            <div class="q-row"><span>¿Asigna recursos financieros?</span><select class="s-eval s-c1" onchange="actualizarYGuardar()"><option value="0">No</option><option value="1">Sí</option></select></div>
+            <div class="q-row"><span>¿Participación de trabajadores?</span><select class="s-eval s-c1" onchange="actualizarYGuardar()"><option value="0">No</option><option value="1">Sí</option></select></div>
+            <textarea class="obs" placeholder="Observaciones de compromiso..." oninput="actualizarYGuardar()"></textarea>
+        </div>
+        <div class="section">
+            <h3>II. Política de SST</h3>
+            <div class="q-row"><span>¿Política documentada y firmada?</span><select class="s-eval s-c2" onchange="actualizarYGuardar()"><option value="0">No</option><option value="1">Sí</option></select></div>
+            <div class="q-row"><span>¿Difusión a todo el personal?</span><select class="s-eval s-c2" onchange="actualizarYGuardar()"><option value="0">No</option><option value="1">Sí</option></select></div>
+            <textarea class="obs" placeholder="Observaciones de política..." oninput="actualizarYGuardar()"></textarea>
+        </div>
+    </div>
+
+    <div id="t3" class="tab-content">
+        <div class="section">
+            <h3>Plan de Acción Correctivo</h3>
+            
+            <button class="btn-add" onclick="addRow()">+ Nueva Actividad</button>
+            <table id="plan-table">
+                <thead>
+                    <tr><th>Mejora</th><th>Responsable</th><th>Fecha</th><th class="btn-del"></th></tr>
+                </thead>
+                <tbody id="plan-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div style="display:flex; gap:10px; margin-top:20px;">
+        <button onclick="window.print()" style="flex:2; padding:15px; background:var(--success); color:white; border:none; border-radius:8px; cursor:pointer; font-weight:bold;">IMPRIMIR REPORTE EJECUTIVO</button>
+        <button onclick="borrarTodo()" style="flex:1; padding:15px; background:#95a5a6; color:white; border:none; border-radius:8px; cursor:pointer;">REINICIAR</button>
+    </div>
+</div>
+
+<script>
+    function openTab(e, id) {
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        e.currentTarget.classList.add('active');
+    }
+
+    function addRow(d = {a: '', r: '', f: ''}) {
+        const row = document.getElementById('plan-body').insertRow();
+        row.innerHTML = `
+            <td><input type="text" value="${d.a}" oninput="actualizarYGuardar()" style="width:95%"></td>
+            <td><input type="text" value="${d.r}" oninput="actualizarYGuardar()" style="width:90%"></td>
+            <td><input type="date" value="${d.f}" oninput="actualizarYGuardar()"></td>
+            <td class="btn-del"><button onclick="this.parentElement.parentElement.remove(); actualizarYGuardar()">X</button></td>
+        `;
+    }
+
+    function actualizarYGuardar() {
+        // Cálculo
+        const sel = document.querySelectorAll('.s-eval');
+        let pts = 0; sel.forEach(s => pts += parseInt(s.value));
+        const global = Math.round((pts / sel.length) * 100);
+
+        // Interfaz Visual
+        const percText = document.getElementById('perc-global');
+        const statusText = document.getElementById('status-text');
+        const chart = document.getElementById('grafico');
+        
+        percText.innerText = global + '%';
+        document.getElementById('emp-display').innerText = "Empresa: " + (document.getElementById('emp').value || "No definida");
+
+        let color = '--danger';
+        if(global > 40) color = '--warning';
+        if(global > 75) color = '--success';
+
+        chart.style.background = `conic-gradient(var(${color}) ${global}%, #ecf0f1 0%)`;
+        statusText.innerText = "ESTADO: " + (global <= 40 ? "CRÍTICO" : global <= 75 ? "MEJORABLE" : "ÓPTIMO");
+        statusText.style.color = `var(${color})`;
+
+        // Guardar
+        const data = {
+            emp: document.getElementById('emp').value,
+            aud: document.getElementById('aud').value,
+            sel: Array.from(sel).map(s => s.value),
+            obs: Array.from(document.querySelectorAll('.obs')).map(o => o.value),
+            plan: Array.from(document.querySelectorAll('#plan-body tr')).map(tr => {
+                const i = tr.querySelectorAll('input');
+                return { a: i[0].value, r: i[1].value, f: i[2].value };
+            })
+        };
+        localStorage.setItem('audit_v4', JSON.stringify(data));
+    }
+
+    function cargarTodo() {
+        const raw = localStorage.getItem('audit_v4');
+        if(raw) {
+            const d = JSON.parse(raw);
+            document.getElementById('emp').value = d.emp || '';
+            document.getElementById('aud').value = d.aud || '';
+            document.querySelectorAll('.s-eval').forEach((s, i) => s.value = d.sel[i] || "0");
+            document.querySelectorAll('.obs').forEach((o, i) => o.value = d.obs[i] || "");
+            if(d.plan) d.plan.forEach(p => addRow(p));
+            actualizarYGuardar();
+        } else { addRow(); }
+    }
+
+    function borrarTodo() { if(confirm("¿Borrar datos?")) { localStorage.clear(); location.reload(); } }
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+=========================================================================================================
+    Blog de "TuNacionPC"
+
+    Vis tanos: http://www.tunacionpc.org/
+    Warez 100% Full... Libre de Virus !!!
+=========================================================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+=========================================================================================================
+    Blog de "TuNacionPC"
+
+    Vis tanos: http://www.tunacionpc.org/
+    Warez 100% Full... Libre de Virus !!!
+=========================================================================================================
